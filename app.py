@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import io
 import os
+import threading
 from pathlib import Path
 
 import gradio as gr
@@ -73,13 +74,16 @@ with gr.Blocks(title="Warung SKU Detector & Counter") as demo:
 
 if __name__ == "__main__":
     load_detector()
-    print(
-        f"[startup] PORT={os.environ.get('PORT')} "
-        f"GRADIO_SERVER_PORT={os.environ.get('GRADIO_SERVER_PORT')}"
+    port = int(os.environ.get("GRADIO_SERVER_PORT") or os.environ.get("PORT") or "7860")
+    # Disable Node.js SSR proxy so FastAPI directly owns 0.0.0.0:7860 for /health & /predict
+    _, local_url, _ = demo.launch(
+        server_name="0.0.0.0",
+        server_port=port,
+        ssr_mode=False,
+        prevent_thread_lock=True,
     )
-    # Let Gradio/ZeroGPU bind its assigned port natively without colliding on 7860
-    _, local_url, _ = demo.launch(prevent_thread_lock=True)
     # Attach our FastAPI endpoints (/health, /predict, /predict/image + Open CORS *)
     demo.app.include_router(api_router)
     print(f"[startup] Gradio + FastAPI routes live at {local_url} (/health, /predict, /predict/image)")
-    demo.block_thread()
+    # Block main thread cleanly (Gradio 6 block_thread() can return immediately)
+    threading.Event().wait()
