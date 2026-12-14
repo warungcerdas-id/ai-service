@@ -1,0 +1,46 @@
+name: Sync to Hugging Face Space
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install huggingface_hub
+        run: pip install -q huggingface_hub
+
+      - name: Sync service files to Hugging Face Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          HF_SPACE_ID: ${{ vars.HF_SPACE_ID }}
+        run: |
+          python -c "
+          import os, sys
+          from huggingface_hub import HfApi
+
+          space_id = os.environ.get('HF_SPACE_ID', '').strip()
+          if not space_id:
+              sys.exit('ERROR: Set repository variable HF_SPACE_ID (e.g. username/space-name) in GitHub Settings -> Secrets and variables -> Actions -> Variables.')
+
+          api = HfApi(token=os.environ['HF_TOKEN'])
+          api.upload_folder(
+              folder_path='.',
+              repo_id=space_id,
+              repo_type='space',
+              ignore_patterns=['.git/*', '.github/*', '.gitignore', 'README.md'],
+              delete_patterns=['*.py', 'requirements.txt', 'service/*', 'models/*'],
+              commit_message='Sync from warungcerdas-id/ai-service',
+          )
+          print(f'Synced cleanly to https://huggingface.co/spaces/{space_id}')
+          "
