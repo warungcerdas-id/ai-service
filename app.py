@@ -10,6 +10,16 @@ while attaching custom FastAPI endpoints with guaranteed Open CORS (*):
 
 from __future__ import annotations
 
+try:
+    import spaces
+except ImportError:
+    class _DummySpaces:
+        @staticmethod
+        def GPU(fn=None, **_kwargs):
+            return fn if fn is not None else (lambda f: f)
+
+    spaces = _DummySpaces()
+
 import io
 import os
 import threading
@@ -21,6 +31,7 @@ from PIL import Image
 from service.api import api_router, load_detector
 
 
+@spaces.GPU
 def ui_detect(image_path: str | None, conf: float):
     if not image_path:
         return None, [], {"error": "Please upload an image first."}
